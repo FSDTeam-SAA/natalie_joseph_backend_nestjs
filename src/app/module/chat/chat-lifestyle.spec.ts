@@ -143,6 +143,31 @@ describe('Chat entitlement and charge boundaries', () => {
     ).rejects.toThrow('unavailable');
     expect(credits.consumeCredits).not.toHaveBeenCalled();
   });
+  it('answers a Telegram greeting without an upstream request and charges once', async () => {
+    const { service, tx, credits, ai } = setup();
+    tx.chatConversation.findUnique.mockResolvedValueOnce(null as never);
+    const send = () =>
+      service.sendMessage(
+        'u',
+        'c',
+        'Hi!',
+        'Bearer test',
+        'text',
+        'telegram:elena:1:2',
+      );
+    const first = await send();
+    expect(first.response).toBe('Hey! How are you doing?');
+    expect(tx.chatMessage.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ aiMessageId: undefined }),
+      }),
+    );
+    tx.chatMessage.findUnique.mockResolvedValueOnce(first.message as never);
+    expect((await send()).response).toBe(first.response);
+    expect(ai.createConversation).not.toHaveBeenCalled();
+    expect(ai.sendMessage).not.toHaveBeenCalled();
+    expect(credits.consumeCredits).toHaveBeenCalledTimes(1);
+  });
   it('stores a human-mode input without charging and accepts a zero balance', async () => {
     const { service, credits, ai } = setup('paid', 'human', 0);
     const result = await service.sendMessage('u', 'c', 'Hello', 'Bearer test');

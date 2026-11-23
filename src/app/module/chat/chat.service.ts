@@ -224,6 +224,12 @@ export class ChatService {
           let conversation = await tx.chatConversation.findUnique({
             where: { userId_companionId: { userId, companionId } },
           });
+          const telegramGreeting =
+            whatsappMessageKey?.startsWith('telegram:') &&
+            type === 'text' &&
+            !audio &&
+            conversation?.mode !== 'human' &&
+            /^(?:hi|hey|hello)[!.]*$/i.test(message);
           const photoRequest =
             !audio && type === 'text' && conversation?.mode !== 'human'
               ? photoIntent(message)
@@ -280,12 +286,13 @@ export class ChatService {
 
           const aiCompanionId = companion.id;
           if (!conversation) {
-            const remote = libraryPhoto
-              ? null
-              : await this.aiApi.createConversation(
-                  aiCompanionId,
-                  authorization,
-                );
+            const remote =
+              libraryPhoto || telegramGreeting
+                ? null
+                : await this.aiApi.createConversation(
+                    aiCompanionId,
+                    authorization,
+                  );
             conversation = await tx.chatConversation.create({
               data: { userId, companionId, aiConversationId: remote?.id },
             });
@@ -293,7 +300,8 @@ export class ChatService {
           if (
             conversation.mode === 'ai' &&
             !conversation.aiConversationId &&
-            !libraryPhoto
+            !libraryPhoto &&
+            !telegramGreeting
           ) {
             const remote = await this.aiApi.createConversation(
               aiCompanionId,
@@ -309,7 +317,7 @@ export class ChatService {
           // Share this user's own library-delivery context for continuity without
           // making a model call to persist a photo. Public lifestyle data is optional.
           const context =
-            !libraryPhoto && conversation.mode !== 'human'
+            !libraryPhoto && !telegramGreeting && conversation.mode !== 'human'
               ? {
                   version: 'lifestyle-v1',
                   recentSharedPhotos: await this.lifestyle.recentSharedPhotos(
@@ -353,18 +361,28 @@ export class ChatService {
                   byte_size: 0,
                 },
               }
-            : conversation.mode === 'human'
-              ? null
-              : await this.aiApi.sendMessage(
-                  conversation.aiConversationId!,
-                  aiCompanionId,
-                  upstreamMessage,
-                  authorization,
-                  whatsappMessageKey || messageId,
-                  inputAudio,
-                  context,
-                  type === 'voice',
-                );
+            : telegramGreeting
+              ? {
+                  message_id: messageId,
+                  conversation_id: conversation.id,
+                  companion_id: companionId,
+                  created_at: now.toISOString(),
+                  message_type: 'text',
+                  response: 'Hey! How are you doing?',
+                  usage: { input_tokens: 0, output_tokens: 0 },
+                }
+              : conversation.mode === 'human'
+                ? null
+                : await this.aiApi.sendMessage(
+                    conversation.aiConversationId!,
+                    aiCompanionId,
+                    upstreamMessage,
+                    authorization,
+                    whatsappMessageKey || messageId,
+                    inputAudio,
+                    context,
+                    type === 'voice',
+                  );
           aiFinishedAt = Date.now();
           if (
             isTrial &&
@@ -449,7 +467,7 @@ export class ChatService {
               ...(reply
                 ? { aiPayload: JSON.parse(JSON.stringify(reply)) }
                 : {}),
-              aiMessageId: reply?.message_id,
+              aiMessageId: telegramGreeting ? undefined : reply?.message_id,
               conversationId: conversation.id,
             },
           });
