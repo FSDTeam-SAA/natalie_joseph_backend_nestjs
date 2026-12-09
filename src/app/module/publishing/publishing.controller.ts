@@ -23,6 +23,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { memoryStorage } from 'multer';
+import config from '../../config';
 import type { Request, Response } from 'express';
 import { randomBytes } from 'node:crypto';
 import { AuthGuard } from '../../middlewares/auth.guard';
@@ -101,7 +102,7 @@ export class PublishingAdminController {
   @UseInterceptors(
     FileInterceptor('media', {
       storage: memoryStorage(),
-      limits: { fileSize: 20 * 1024 * 1024 },
+      limits: { fileSize: config.uploadMaxBytes },
     }),
   )
   async publish(

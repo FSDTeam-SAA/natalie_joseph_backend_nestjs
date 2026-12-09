@@ -6,6 +6,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import appConfig from '../../config';
 import { Interval } from '@nestjs/schedule';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { PrismaService } from '../../../prisma/prisma.service';
@@ -109,7 +110,11 @@ export class MediaStoryService {
     const limit =
       Math.max(
         1,
-        Math.min(20, Number(this.config.get('STORY_MAX_UPLOAD_MB')) || 10),
+        Math.min(
+          Math.round(appConfig.uploadMaxBytes / 1024 / 1024),
+          Number(this.config.get('STORY_MAX_UPLOAD_MB')) ||
+            Math.round(appConfig.uploadMaxBytes / 1024 / 1024),
+        ),
       ) *
       1024 *
       1024;

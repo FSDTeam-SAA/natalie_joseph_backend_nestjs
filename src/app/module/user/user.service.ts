@@ -185,8 +185,8 @@ export class UserService {
     }
     let asset: { url: string; public_id: string } | undefined;
     if (file) {
-      if (!file.buffer?.length || file.buffer.length > 10 * 1024 * 1024 || !storyMime(file.buffer).startsWith('image/'))
-        throw new HttpException('Choose a JPEG, PNG or WebP image up to 10 MB', 400);
+      if (!file.buffer?.length || file.buffer.length > fileUpload.MAX_UPLOAD_BYTES || !storyMime(file.buffer).startsWith('image/'))
+        throw new HttpException(`Choose a JPEG, PNG or WebP image up to ${fileUpload.MAX_UPLOAD_MB} MB`, 400);
       asset = await fileUpload.uploadToCloudinary(file);
     }
     try {

@@ -35,5 +35,9 @@ export default {
     webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
   },
 
+  // One upload size cap for every image/video endpoint (MB). Default 100 MB.
+  uploadMaxBytes:
+    Math.max(1, Number(process.env.UPLOAD_MAX_MB) || 100) * 1024 * 1024,
+
   frontendUrl: process.env.FRONTEND_URL,
 };

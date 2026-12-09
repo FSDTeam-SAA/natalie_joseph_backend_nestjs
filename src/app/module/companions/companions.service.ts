@@ -334,9 +334,12 @@ export class CompanionsService {
       );
     }
     const mimeTypes = files.map((file) => {
-      if (!file.buffer?.length || file.buffer.length > 10 * 1024 * 1024)
+      if (
+        !file.buffer?.length ||
+        file.buffer.length > fileUpload.MAX_UPLOAD_BYTES
+      )
         throw new HttpException(
-          'Upload images up to 10 MB',
+          `Upload images up to ${fileUpload.MAX_UPLOAD_MB} MB`,
           HttpStatus.BAD_REQUEST,
         );
       const mime = storyMime(file.buffer);

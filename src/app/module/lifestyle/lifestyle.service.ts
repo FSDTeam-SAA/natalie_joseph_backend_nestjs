@@ -123,9 +123,9 @@ export class LifestyleService {
   }
   async upload(id: string, dto: LibraryPhotoDto, file?: Express.Multer.File) {
     await this.companion(id);
-    if (!file?.buffer.length || file.buffer.length > 10 * 1024 * 1024)
+    if (!file?.buffer.length || file.buffer.length > fileUpload.MAX_UPLOAD_BYTES)
       throw new BadRequestException(
-        'Upload an image up to 10 MB in the image field',
+        `Upload an image up to ${fileUpload.MAX_UPLOAD_MB} MB in the image field`,
       );
     const mimeType = storyMime(file.buffer);
     if (!mimeType.startsWith('image/'))
