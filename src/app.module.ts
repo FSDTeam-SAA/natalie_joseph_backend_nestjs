@@ -21,6 +21,7 @@ import { DashboardModule } from './app/module/dashboard/dashboard.module';
 import { TelegramModule } from './app/module/telegram/telegram.module';
 import { APP_GUARD } from '@nestjs/core';
 import { RequestLimitGuard } from './app/middlewares/request-limit.guard';
+import { cronEnabled } from './app/config/deployment';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -29,7 +30,11 @@ import { HealthController } from './health.controller';
     UserModule,
     PrismaModule,
     ConfigModule.forRoot({ isGlobal: true }),
-    ScheduleModule.forRoot(),
+    ScheduleModule.forRoot({
+      cronJobs: cronEnabled(),
+      intervals: cronEnabled(),
+      timeouts: cronEnabled(),
+    }),
     NewsletterModule,
     AuthModule,
     SubscriptionModule,

@@ -2,6 +2,7 @@ import { closeSubscriptionCredits } from '../module/credit/credit-ledger';
 import { CreditService } from '../module/credit/credit.service';
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { cronEnabled } from '../config/deployment';
 import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
@@ -15,7 +16,7 @@ export class SubscribePaymentCronService implements OnApplicationBootstrap {
   ) {}
 
   onApplicationBootstrap() {
-    void this.expireSubscriptions();
+    if (cronEnabled()) void this.expireSubscriptions();
   }
 
   @Cron(CronExpression.EVERY_HOUR, {

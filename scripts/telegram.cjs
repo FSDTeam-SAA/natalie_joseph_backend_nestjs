@@ -9,6 +9,14 @@ async function main() {
     throw new Error(
       'Use: node scripts/telegram.cjs check|status|setup [https://public-host] [ELENA|CHLOE|LINA|LUNA|THALIA|all], or menu [ELENA|CHLOE|LINA|LUNA|THALIA|all]',
     );
+  // setup/menu change the LIVE bots (setWebhook, setMyCommands). Block them locally.
+  if (
+    ['setup', 'menu'].includes(command) &&
+    process.env.TELEGRAM_SETUP_ENABLED?.trim().toLowerCase() === 'false'
+  )
+    throw new Error(
+      `"${command}" is disabled here (TELEGRAM_SETUP_ENABLED=false) because it changes the live bots.`,
+    );
   const selected = ((command === 'menu' ? process.argv[3] : process.argv[4]) || 'all').toUpperCase();
   if (selected !== 'ALL' && !keys.includes(selected))
     throw new Error('Unknown bot key');
