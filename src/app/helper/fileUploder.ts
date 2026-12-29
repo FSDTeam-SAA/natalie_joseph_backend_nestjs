@@ -75,7 +75,33 @@ const deleteFromCloudinary = async (public_id: string): Promise<void> => {
   }
 };
 
+// Our own public_id for a delivery URL, or null for images hosted elsewhere.
+const publicIdFromUrl = (url?: string | null): string | null => {
+  const match =
+    /^https:\/\/res\.cloudinary\.com\/([^/]+)\/image\/upload\/(?:v\d+\/)?(healthcare_app\/[\w-]+)\.\w+$/.exec(
+      url || '',
+    );
+  return match && match[1] === config.cloudinary.name ? match[2] : null;
+};
+
+// Unlike deleteFromCloudinary this reports failure, so an account deletion can
+// stop and be retried instead of silently leaving a personal photo behind.
+const destroyImage = async (public_id: string): Promise<void> => {
+  let result: { result?: string };
+  try {
+    result = (await cloudinary.uploader.destroy(public_id, {
+      invalidate: true,
+    })) as { result?: string };
+  } catch (error) {
+    throw cloudinaryError(error);
+  }
+  if (!['ok', 'not found'].includes(result?.result || ''))
+    throw new HttpException('Stored photo could not be deleted', 502);
+};
+
 export const fileUpload = {
+  publicIdFromUrl,
+  destroyImage,
   uploadToCloudinary,
   deleteFromCloudinary,
   uploadConfig,

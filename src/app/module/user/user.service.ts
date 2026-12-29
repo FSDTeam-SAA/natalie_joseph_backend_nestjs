@@ -5,6 +5,7 @@ import buildWhereConditions from 'src/app/helper/buildWhereConditions';
 import { fileUpload } from 'src/app/helper/fileUploder';
 import paginationHelper, { IOptions } from 'src/app/helper/pagenation';
 import { IFilterParams } from 'src/app/helper/pick';
+import { AiApi } from '../../helper/ai/aiapi';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -19,7 +20,10 @@ const selfProfileSelect = {
 
 @Injectable()
 export class UserService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly aiApi: AiApi,
+  ) {}
 
   async createUser(createUserDto: CreateUserDto) {
     const user = await this.prisma.user.findUnique({
@@ -151,12 +155,28 @@ export class UserService {
   async deleteUser(id: string) {
     const user = await this.prisma.user.findUnique({
       where: { id },
+      select: { profileImage: true, _count: { select: { payments: true } } },
     });
 
     if (!user) {
       throw new HttpException('User not found', HttpStatus.NOT_FOUND);
     }
+    // Payments have no cascade, so the database refuses to delete this user.
+    // Whether payment records are erased or retained is a business/legal
+    // decision. Stop before touching anything rather than half-deleting.
+    if (user._count.payments)
+      throw new HttpException(
+        `This user has ${user._count.payments} payment record(s), which must be handled first. Nothing was deleted.`,
+        HttpStatus.CONFLICT,
+      );
 
+    // External data first. Both steps are repeatable and throw on failure, so
+    // the account row survives and the admin can simply try again.
+    await this.aiApi.deleteUserData(id);
+    const publicId = fileUpload.publicIdFromUrl(user.profileImage);
+    if (publicId) await fileUpload.destroyImage(publicId);
+
+    // Chats, Telegram links, credits, gifts etc. are removed by cascade.
     await this.prisma.user.delete({
       where: { id },
     });

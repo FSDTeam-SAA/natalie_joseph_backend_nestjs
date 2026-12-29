@@ -246,17 +246,21 @@ export class UserController {
 
   @Delete(':id')
   @ApiOperation({
-    summary: 'delete user',
+    summary: 'Permanently delete a user, their AI data and uploads',
+    description:
+      'Deletes AI memories and conversations, generated media, the uploaded profile photo, Telegram links and the account. If the AI or photo step fails, the account is kept so the request can be repeated. Users with payment records are refused (409) before anything is deleted.',
   })
   @ApiBearerAuth('access-token')
   @UseGuards(AuthGuard('admin'))
   @HttpCode(HttpStatus.OK)
-  async deleteUser(@Param('id') id: string) {
-    const result = await this.userService.deleteUser(id);
+  async deleteUser(@Req() req: Request, @Param('id') id: string) {
+    if (req.user!.id === id)
+      throw new BadRequestException('You cannot delete your own account here');
+    await this.userService.deleteUser(id);
 
     return {
-      message: 'delete user successfully',
-      data: result,
+      message: 'User and all related data deleted successfully',
+      data: { id },
     };
   }
 }
