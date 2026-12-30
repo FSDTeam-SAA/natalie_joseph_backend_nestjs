@@ -62,6 +62,32 @@ describe('Authentication security', () => {
       data: { otp: hash('reset:' + result.resetToken), verifiedForgot: true },
     });
   });
+  it('keeps adult and subscription claims when an access token is refreshed', async () => {
+    const sign = jest.fn().mockReturnValue('access');
+    const service = new AuthService(
+      {
+        user: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'id',
+            role: 'user',
+            email: 'test@example.com',
+            password: 'hash',
+            adultEligible: true,
+            isSubscribed: true,
+          }),
+        },
+      } as unknown as PrismaService,
+      {
+        sign,
+        verify: () => ({ id: 'id', sessionVersion: sessionVersion('hash') }),
+      } as unknown as JwtService,
+    );
+    await service.refreshToken({ cookies: { refreshToken: 'r' } } as never);
+    expect(sign.mock.calls[0][0]).toMatchObject({
+      adultEligible: true,
+      isSubscribed: true,
+    });
+  });
   it('rejects consumed OTP and concurrent verification', async () => {
     const { service, user } = setup();
     user.updateMany.mockResolvedValue({ count: 0 });

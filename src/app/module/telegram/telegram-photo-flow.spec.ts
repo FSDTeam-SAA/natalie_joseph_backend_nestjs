@@ -95,7 +95,7 @@ describe('All five Telegram companion photo flows', () => {
     const { service, chat, prisma } = setup();
     prisma.telegramConnection.findUnique.mockResolvedValue(null as never);
     expect(await service.reply('123', '/photo gym', 'request')).toMatchObject({
-      buttons: [expect.objectContaining({ text: 'Log In / Connect Account' })],
+      buttons: [expect.objectContaining({ text: 'Sign in' })],
     });
     expect(chat.sendMessage).not.toHaveBeenCalled();
   });

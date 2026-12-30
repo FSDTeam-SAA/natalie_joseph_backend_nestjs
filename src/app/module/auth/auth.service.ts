@@ -135,6 +135,8 @@ export class AuthService {
         id: user.id,
         role: user.role,
         email: user.email,
+        adultEligible: user.adultEligible,
+        isSubscribed: user.isSubscribed,
         sessionVersion: sessionVersion(user.password),
       },
       {

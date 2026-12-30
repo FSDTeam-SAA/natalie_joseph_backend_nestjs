@@ -1,3 +1,8 @@
+// Set CRON_ENABLED=false (e.g. locally against a shared database) to stop every
+// scheduled job. Enabled by default so existing deployments are unchanged.
+export const cronEnabled = (env: NodeJS.ProcessEnv = process.env) =>
+  env.CRON_ENABLED?.trim().toLowerCase() !== 'false';
+
 export function deploymentSettings(env: NodeJS.ProcessEnv) {
   const production = env.NODE_ENV === 'production';
   const origins = (env.CORS_ORIGINS || env.FRONTEND_URL || '')

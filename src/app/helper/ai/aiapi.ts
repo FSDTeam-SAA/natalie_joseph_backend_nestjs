@@ -2,6 +2,7 @@ import {
   BadGatewayException,
   Injectable,
   Logger,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import axios from 'axios';
@@ -157,6 +158,40 @@ export class AiApi {
       return { bytes, mimeType, filename: `reply.${extension}` };
     } catch {
       throw new BadGatewayException('AI voice media could not be retrieved');
+    }
+  }
+
+  /**
+   * Erase everything the AI service stores for one user (memories,
+   * conversations, relationship context, usage events and generated media).
+   * Backend system call: uses INTERNAL_SERVICE_TOKEN, never a user JWT.
+   * Safe to repeat; an unknown user also succeeds.
+   */
+  async deleteUserData(userId: string): Promise<void> {
+    const token = process.env.INTERNAL_SERVICE_TOKEN?.trim();
+    if (!token)
+      throw new ServiceUnavailableException(
+        'INTERNAL_SERVICE_TOKEN is not configured, so AI data cannot be deleted. The account was not deleted.',
+      );
+    try {
+      await axios.delete(`${this.baseUrl}/users/me/ai-data`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'X-Backend-User-Id': userId,
+        },
+        timeout: this.requestTimeoutMs,
+        maxRedirects: 0,
+      });
+    } catch (error: unknown) {
+      const status = axios.isAxiosError(error)
+        ? error.response?.status
+        : undefined;
+      this.logger.error(
+        `AI data deletion failed: status=${status ?? 'none'}`,
+      );
+      throw new BadGatewayException(
+        'AI data could not be deleted. The account was not deleted; please try again.',
+      );
     }
   }
 

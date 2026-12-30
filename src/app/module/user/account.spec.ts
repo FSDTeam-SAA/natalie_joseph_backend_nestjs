@@ -1,6 +1,7 @@
 import { UserService } from './user.service';
 import { UserController } from './user.controller';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { AiApi } from '../../helper/ai/aiapi';
 import { fileUpload } from '../../helper/fileUploder';
 import type { Request } from 'express';
 
@@ -19,7 +20,10 @@ describe('Self-service account data boundaries', () => {
     };
     return {
       prisma,
-      service: new UserService(prisma as unknown as PrismaService),
+      service: new UserService(
+        prisma as unknown as PrismaService,
+        {} as AiApi,
+      ),
     };
   }
   it('projects only safe self-profile fields', async () => {

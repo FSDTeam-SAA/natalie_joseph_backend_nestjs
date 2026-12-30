@@ -6,6 +6,7 @@ import {
   TelegramAction,
   miniAppUrl,
 } from './telegram-config';
+import { companionVoice } from './telegram-voice';
 import {
   BadGatewayException,
   ForbiddenException,
@@ -79,7 +80,9 @@ export class TelegramAiService {
         402,
       );
     }
-    const token = randomBytes(32).toString('hex');
+    // Telegram accepts at most 64 characters of A-Z a-z 0-9 _ - after ?start=.
+    // 24 random bytes give a 32-character code; only its hash is stored.
+    const token = randomBytes(24).toString('base64url');
     const linkExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
     const data = { linkTokenHash: this.hash(token), linkExpiresAt };
     await this.prisma.telegramConnection.upsert({
@@ -114,6 +117,7 @@ export class TelegramAiService {
     if (/^\/start(?:@\w+)?\s+/.test(text.trim())) {
       await this.getCompanion(key);
       return this.link(
+        key,
         companionId,
         telegramId,
         text.trim().replace(/^\/start(?:@\w+)?\s+/, ''),
@@ -125,10 +129,10 @@ export class TelegramAiService {
     });
     if (!connection || /^\/login(?:@\w+)?$/.test(text.trim()))
       return {
-        text: 'Connect your Meet Elysia account to start chatting. Log in below, or choose Create Account in the login window.',
+        text: companionVoice[key].signIn,
         buttons: [
           {
-            text: 'Log In / Connect Account',
+            text: 'Sign in',
             web_app: { url: miniAppUrl(this.config, companionId) },
           },
         ],
@@ -137,7 +141,7 @@ export class TelegramAiService {
       const { name } = await this.getCompanion(key);
       if (this.stories.enabled())
         return {
-          text: `Telegram is connected. Send a message to chat with ${name}, or view the latest stories.`,
+          text: companionVoice[key].welcomeBack,
           buttons: [
             {
               text: `View ${name}'s Stories`,
@@ -145,7 +149,7 @@ export class TelegramAiService {
             },
           ],
         };
-      return `Telegram is connected. Send a message to chat with ${name}.`;
+      return companionVoice[key].welcomeBack;
     }
     if (/^\/stories(?:@\w+)?$/.test(text.trim())) {
       if (!this.stories.enabled()) return 'Stories are not available yet.';
@@ -283,9 +287,15 @@ export class TelegramAiService {
     return companion;
   }
 
-  private async link(companionId: string, telegramId: string, token: string) {
-    if (!/^[a-f\d]{64}$/.test(token))
-      return 'Invalid link. Please create a new Telegram link from the website.';
+  private async link(
+    key: BotKey,
+    companionId: string,
+    telegramId: string,
+    token: string,
+  ) {
+    // 64 hex characters: links issued before the short code was introduced.
+    if (!/^(?:[\w-]{32}|[a-f\d]{64})$/.test(token))
+      return companionVoice[key].expired;
     try {
       // Consume the token atomically. It cannot link a second account on replay.
       const result = await this.prisma.telegramConnection.updateMany({
@@ -297,11 +307,11 @@ export class TelegramAiService {
         data: { telegramId, linkTokenHash: null, linkExpiresAt: null },
       });
       return result.count
-        ? 'Telegram connected. Send a message to start chatting.'
-        : 'Link expired or already used. Please create a new link from the website.';
+        ? companionVoice[key].welcome
+        : companionVoice[key].expired;
     } catch (error) {
       if ((error as { code?: string }).code === 'P2002')
-        return 'This Telegram account is already linked to another account.';
+        return 'This Telegram account already belongs to another Meet Elysia account. Please sign in with that account, or contact support.';
       throw error;
     }
   }
